@@ -4,16 +4,14 @@ from typing import List, Dict, Tuple
 from .constants import BANNER, HELP
 from .sonnets import SONNETS
 
+
 def find_spans(text: str, pattern: str):
     """Return [(start, end), ...] for all (possibly overlapping) matches.
     Inputs should already be lowercased by the caller."""
-
     spans = []
-
-    for i in range(len(text)-len(pattern)+1):
-        if text[i:i+len(pattern)] == pattern:
+    for i in range(len(text) - len(pattern) + 1):
+        if text[i:i + len(pattern)] == pattern:
             spans.append((i, i + len(pattern)))
-
     return spans
 
 
@@ -73,9 +71,39 @@ def print_results(query: str, results, highlight: bool):
             line_out = ansi_highlight(lm["text"], lm["spans"]) if highlight else lm["text"]
             print("  " + line_out)
 
+
 def combine_results(result1, result2):
-    # ToDo 1) Copy your solution from exercise 3
-    combined = result1
+    # todo1 : copy results
+    combined = {
+        "title": result1["title"],
+        "title_spans": result1["title_spans"] + result2["title_spans"],
+        "line_matches": [],
+        "matches": 0,
+    }
+
+    by_line_number = {}
+
+    for result in (result1, result2):
+        for line in result["line_matches"]:
+            num = line["line_no"]
+            if num in by_line_number:
+                by_line_number[num]["spans"].extend(line["spans"])
+            else:
+                by_line_number[num] = {
+                    "line_no": num,
+                    "text": line["text"],
+                    "spans": list(line["spans"]),
+                }
+
+    # build sorted list of merged lines
+    combined["line_matches"] = [
+        by_line_number[num] for num in sorted(by_line_number.keys())
+    ]
+
+    # count total matches
+    title_hits = len(combined["title_spans"])
+    line_hits = sum(len(l["spans"]) for l in combined["line_matches"])
+    combined["matches"] = title_hits + line_hits
 
     return combined
 
@@ -83,7 +111,13 @@ def combine_results(result1, result2):
 def main() -> None:
     # ToDo 2 - Part 1 - Introduce a new variable to store the current search mode
     highlight = True
+    search_mode_OR = False
+    # current_search_mode = "and"
+
+    # (you'll add a real current_search_mode command handler later)
+
     print(BANNER)
+
     print()  # blank line after banner
     while True:
         try:
@@ -111,14 +145,24 @@ def main() -> None:
                     print("Usage: :highlight on|off")
                 continue
             # ToDo 2 - Part 1 - Copy the logic from the highlight feature and adapt it for the search-mode
+            if raw.startswith(":search-mode"):
+                parts = raw.split()
+                if len(parts) == 2 and parts[1].lower() in ("and", "or"):
+                    search_mode_OR = (parts[1].lower() == "or")
+                    print("Search Mode set to", "OR" if search_mode_OR else "AND")
+                else:
+                    print("Usage: :search-mode and|or")
+                continue
+
             print("Unknown command. Type :help for commands.")
-            continue
+
+
 
         # query
         combined_results = []
 
-        #  ToDo 1) Copy your solution from exercise 3
-        words = raw #  ... your code here ...
+        # taking code from task 3
+        words = raw.split()
 
         for word in words:
             # Searching for the word in all sonnets
@@ -135,14 +179,40 @@ def main() -> None:
                     result = results[i]
 
                     # ToDo 2 - Part 2: Here you have to find a way to extend for logical OR searches
-                    if combined_result["matches"] > 0 and result["matches"] > 0:
-                        # Only if we have matches in both results, we consider the sonnet (logical AND!)
-                        combined_results[i] = combine_results(combined_result, result)
+                    if not search_mode_OR:
+
+                        if combined_result["matches"] > 0 and result["matches"] > 0:
+                            combined_results[i] = combine_results(combined_result, result)
+
+                        else:
+                            combined_results[i] = {
+                                "title": combined_result["title"],
+                                "title_spans": [],
+                                "line_matches":[],
+                                "matches": 0,
+                            }
+                                                            # at least one of our two querys found
                     else:
-                        # Not in both. No match!
-                        combined_result["matches"] = 0
+                        if combined_result["matches"] > 0 and result["matches"]> 0:
+                            combined_results[i] = combine_results(combined_result, result)
+                        elif combined_result["matches"]> 0:
+                            combined_results[i] = combined_result
+                        elif result ["matches"] > 0:
+                            combined_results[i] = result
+                        else:
+                            combined_results[i] = {
+                                "title": combined_result["title"],
+                                "title_spans": [],
+                                "line_matches": [],
+                                "matches": 0,
+                            }
+
+
+
+
 
         print_results(raw, combined_results, highlight)
+
 
 if __name__ == "__main__":
     main()
