@@ -212,5 +212,6 @@ def main() -> None:
         print_results(raw, combined_results, highlight)
 
 
+
 if __name__ == "__main__":
     main()
