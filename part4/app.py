@@ -205,8 +205,6 @@ def main() -> None:
                                 "title_spans": [],
                                 "line_matches": [],
                                 "matches": 0,
-                            }
-
 
 
 
